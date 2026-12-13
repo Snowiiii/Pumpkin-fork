@@ -4,15 +4,35 @@ use std::collections::HashMap;
 use std::path::Path;
 use tokio::fs;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+/// The operator's decisions for one plugin, kept per permission.
+#[derive(Serialize, Deserialize, Debug, Clone, Default)]
 pub struct PermissionCacheEntry {
-    pub permissions_requested: Vec<String>,
-    pub approved: bool,
+    pub granted: Vec<String>,
+    pub denied: Vec<String>,
+    /// False when the operator refused to load the plugin at all.
+    pub load: bool,
+}
+
+impl PermissionCacheEntry {
+    #[must_use]
+    pub fn decided(&self, permission: &str) -> bool {
+        self.granted
+            .iter()
+            .chain(&self.denied)
+            .any(|p| p == permission)
+    }
+
+    #[must_use]
+    pub fn is_granted(&self, permission: &str) -> bool {
+        self.granted.iter().any(|p| p == permission)
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Default)]
 pub struct PermissionCache {
-    pub entries: HashMap<String, PermissionCacheEntry>, // Key is the hex hash of the plugin
+    /// Keyed by the hex hash of the plugin file. A name is chosen by the plugin itself, so it
+    /// can't identify what the operator approved.
+    pub entries: HashMap<String, PermissionCacheEntry>,
 }
 
 impl PermissionCache {
